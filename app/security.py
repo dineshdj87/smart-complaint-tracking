@@ -4,6 +4,12 @@ from functools import wraps
 from urllib.parse import urljoin, urlparse
 
 from flask import abort, current_app, flash, g, redirect, request, session, url_for
+from werkzeug.security import generate_password_hash
+
+
+def hash_password(password):
+    """Use PBKDF2-SHA256 for broad compatibility across Linux/serverless OpenSSL builds."""
+    return generate_password_hash(password, method="pbkdf2:sha256")
 
 
 def generate_csrf_token():

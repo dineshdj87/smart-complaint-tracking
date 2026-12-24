@@ -2,7 +2,8 @@ import sqlite3
 from pathlib import Path
 
 from flask import current_app, g
-from werkzeug.security import generate_password_hash
+
+from .security import hash_password
 
 
 DEFAULT_DEPARTMENTS = [
@@ -50,8 +51,13 @@ def get_db():
             )
         else:
             db_path = Path(current_app.config["DATABASE_PATH"])
-            db_path.parent.mkdir(parents=True, exist_ok=True)
-            conn = sqlite3.connect(db_path)
+            try:
+                db_path.parent.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                db_path = Path("/tmp/smarttrack/complaints.db")
+                db_path.parent.mkdir(parents=True, exist_ok=True)
+                current_app.config["DATABASE_PATH"] = str(db_path)
+            conn = sqlite3.connect(str(db_path))
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA foreign_keys = ON;")
             g.db = conn
@@ -142,7 +148,7 @@ def ensure_reference_data(db):
             (
                 "System Administrator",
                 admin_email,
-                generate_password_hash(admin_password),
+                hash_password(admin_password),
                 "+91-9000000001",
                 "Central Administration",
             ),

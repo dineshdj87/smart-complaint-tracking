@@ -1,8 +1,8 @@
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
-from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.security import check_password_hash
 
 from ..db import get_db
-from ..security import login_required
+from ..security import hash_password, login_required
 from ..services import fetch_complaint_by_code, get_dashboard_stats, utc_now_str
 
 bp = Blueprint("main", __name__)
@@ -101,7 +101,7 @@ def profile():
             else:
                 db.execute(
                     "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?",
-                    (generate_password_hash(new_password), utc_now_str(), g.user["id"]),
+                    (hash_password(new_password), utc_now_str(), g.user["id"]),
                 )
                 db.commit()
                 flash("Password updated successfully.", "success")

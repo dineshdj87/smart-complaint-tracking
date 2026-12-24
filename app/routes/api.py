@@ -8,6 +8,11 @@ bp = Blueprint("api", __name__, url_prefix="/api")
 
 @bp.route("/health")
 def health():
+    from flask import current_app
+
+    startup_err = current_app.config.get("_STARTUP_ERROR")
+    if startup_err:
+        return jsonify({"status": "error", "error": startup_err}), 500
     return jsonify({"status": "ok", "service": "smart-complaint-tracking"})
 
 

@@ -83,5 +83,12 @@ def create_app(config_class=Config, config_overrides=None):
     app.register_blueprint(admin_bp)
     app.register_blueprint(api_bp)
 
-    init_db(app)
+    app.config["_STARTUP_ERROR"] = None
+    try:
+        init_db(app)
+    except Exception as exc:  # pragma: no cover - surfaces cold-start issues in serverless logs
+        import traceback
+
+        app.config["_STARTUP_ERROR"] = f"{type(exc).__name__}: {exc}"
+        traceback.print_exc()
     return app

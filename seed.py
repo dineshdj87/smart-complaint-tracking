@@ -2,10 +2,9 @@
 
 from datetime import datetime, timedelta, timezone
 
-from werkzeug.security import generate_password_hash
-
 from app import create_app
 from app.db import get_db
+from app.security import hash_password
 from app.services import create_notification, generate_complaint_code
 
 
@@ -39,7 +38,7 @@ def run_seed():
                     INSERT INTO users (full_name, email, password_hash, role, phone, department_label)
                     VALUES (?, ?, ?, 'user', ?, ?)
                     """,
-                    (name, email, generate_password_hash(pwd), phone, dept),
+                    (name, email, hash_password(pwd), phone, dept),
                 )
                 user_ids[email] = cur.lastrowid
 

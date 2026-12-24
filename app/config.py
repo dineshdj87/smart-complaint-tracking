@@ -2,8 +2,17 @@ import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-IS_VERCEL = bool(os.environ.get("VERCEL"))
-DEFAULT_DATA_DIR = Path("/tmp/smarttrack") if IS_VERCEL else (BASE_DIR / "instance")
+
+
+def _resolve_default_data_dir():
+    if os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        return Path("/tmp/smarttrack")
+    if not os.access(BASE_DIR, os.W_OK):
+        return Path("/tmp/smarttrack")
+    return BASE_DIR / "instance"
+
+
+DEFAULT_DATA_DIR = _resolve_default_data_dir()
 
 
 class Config:

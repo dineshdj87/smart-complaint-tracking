@@ -1,10 +1,10 @@
 import re
 
 from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for
-from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.security import check_password_hash
 
 from ..db import get_db
-from ..security import is_safe_url, login_required
+from ..security import hash_password, is_safe_url, login_required
 from ..services import create_notification, utc_now_str
 
 bp = Blueprint("auth", __name__)
@@ -66,7 +66,7 @@ def register():
             (
                 full_name,
                 email,
-                generate_password_hash(password),
+                hash_password(password),
                 role,
                 phone,
                 department_label,
