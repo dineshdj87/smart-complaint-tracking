@@ -22,25 +22,6 @@
     <form action="{{ url_for('auth.register') }}" method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-group">
-        <label class="form-label">Account Role</label>
-        <div class="role-switch" role="radiogroup" aria-label="Select account role">
-          <label class="role-option">
-            <input type="radio" name="role" value="user" {% if form_data.get('role', 'user') != 'admin' %}checked{% endif %}>
-            <span>
-              <strong>User</strong>
-              <small>File &amp; track complaints</small>
-            </span>
-          </label>
-          <label class="role-option">
-            <input type="radio" name="role" value="admin" {% if form_data.get('role') == 'admin' %}checked{% endif %}>
-            <span>
-              <strong>Admin</strong>
-              <small>Manage queue &amp; users</small>
-            </span>
-          </label>
-        </div>
-      </div>
-      <div class="form-group">
         <label class="form-label" for="full_name">Full Name</label>
         <input class="form-control" type="text" id="full_name" name="full_name" value="{{ form_data.get('full_name', '') }}" required placeholder="Dinesh Kumar">
       </div>

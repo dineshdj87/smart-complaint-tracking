@@ -367,32 +367,16 @@ def test_admin_database_viewer_and_delete_user(client, app):
         assert db.execute("SELECT 1 FROM complaints WHERE complaint_code = ?", (code,)).fetchone() is None
 
 
-def test_register_as_admin_and_invalid_role(client, app):
+def test_register_always_creates_standard_user(client, app):
     page = client.get("/register")
-    token = extract_csrf(page)
-    bad = client.post(
-        "/register",
-        data={
-            "csrf_token": token,
-            "full_name": "Bad Role",
-            "email": "bad@example.com",
-            "role": "superroot",
-            "password": "Password@123",
-            "confirm_password": "Password@123",
-        },
-        follow_redirects=True,
-    )
-    assert bad.status_code == 400
-    assert b"Invalid account role" in bad.data
-
-    page = client.get("/register")
+    assert b'name="role"' not in page.data
     token = extract_csrf(page)
     res = client.post(
         "/register",
         data={
             "csrf_token": token,
-            "full_name": "New Admin",
-            "email": "newadmin@example.com",
+            "full_name": "Tamper Attempt",
+            "email": "tamper@example.com",
             "role": "admin",
             "password": "Password@123",
             "confirm_password": "Password@123",
@@ -400,5 +384,8 @@ def test_register_as_admin_and_invalid_role(client, app):
         follow_redirects=True,
     )
     assert res.status_code == 200
-    assert b"Admin Dashboard" in res.data
-    assert client.get("/admin/database").status_code == 200
+    assert client.get("/admin/").status_code == 403
+    with app.app_context():
+        db = get_db()
+        row = db.execute("SELECT role FROM users WHERE email = 'tamper@example.com'").fetchone()
+        assert row["role"] == "user"

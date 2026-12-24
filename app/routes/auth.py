@@ -20,7 +20,6 @@ def register():
     if request.method == "POST":
         full_name = (request.form.get("full_name") or "").strip()
         email = (request.form.get("email") or "").strip().lower()
-        role = (request.form.get("role") or "user").strip().lower()
         phone = (request.form.get("phone") or "").strip()
         department_label = (request.form.get("department_label") or "").strip()
         password = request.form.get("password") or ""
@@ -31,8 +30,6 @@ def register():
             errors.append("Full name must be at least 2 characters.")
         if not EMAIL_RE.match(email):
             errors.append("Please enter a valid email address.")
-        if role not in ("user", "admin"):
-            errors.append("Invalid account role selected.")
         if len(password) < 8:
             errors.append("Password must be at least 8 characters long.")
         if password != confirm_password:
@@ -52,7 +49,6 @@ def register():
                 form_data={
                     "full_name": full_name,
                     "email": email,
-                    "role": role,
                     "phone": phone,
                     "department_label": department_label,
                 },
@@ -61,13 +57,12 @@ def register():
         cur = db.execute(
             """
             INSERT INTO users (full_name, email, password_hash, role, phone, department_label, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, 'user', ?, ?, ?, ?)
             """,
             (
                 full_name,
                 email,
                 hash_password(password),
-                role,
                 phone,
                 department_label,
                 utc_now_str(),
@@ -80,21 +75,17 @@ def register():
             new_user_id,
             None,
             "Welcome to SmartTrack",
-            (
-                "Your administrator account is ready. Manage complaints, departments, users, and the database from your console."
-                if role == "admin"
-                else "Your account is ready. Submit a complaint anytime and track its resolution in real time."
-            ),
+            "Your account is ready. Submit a complaint anytime and track its resolution in real time.",
             "success",
         )
         db.commit()
 
         session.clear()
         session["user_id"] = new_user_id
-        flash(f"Account created successfully as {role.capitalize()}! Welcome aboard.", "success")
-        return redirect(url_for("admin.dashboard") if role == "admin" else url_for("main.dashboard"))
+        flash("Account created successfully! Welcome aboard.", "success")
+        return redirect(url_for("main.dashboard"))
 
-    return render_template("auth/register.html", form_data={"role": "user"})
+    return render_template("auth/register.html", form_data={})
 
 
 @bp.route("/login", methods=("GET", "POST"))
