@@ -2,6 +2,8 @@ import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+IS_VERCEL = bool(os.environ.get("VERCEL"))
+DEFAULT_DATA_DIR = Path("/tmp/smarttrack") if IS_VERCEL else (BASE_DIR / "instance")
 
 
 class Config:
@@ -9,7 +11,7 @@ class Config:
     DB_BACKEND = os.environ.get("DB_BACKEND", "sqlite").lower()
     DATABASE_PATH = os.environ.get(
         "DATABASE_PATH",
-        str(BASE_DIR / "instance" / "complaints.db"),
+        str(DEFAULT_DATA_DIR / "complaints.db"),
     )
     MYSQL_HOST = os.environ.get("MYSQL_HOST", "127.0.0.1")
     MYSQL_PORT = int(os.environ.get("MYSQL_PORT", "3306"))
@@ -19,7 +21,7 @@ class Config:
 
     UPLOAD_FOLDER = os.environ.get(
         "UPLOAD_FOLDER",
-        str(BASE_DIR / "instance" / "uploads"),
+        str(DEFAULT_DATA_DIR / "uploads"),
     )
     MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH", str(5 * 1024 * 1024)))
     ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "pdf", "txt", "doc", "docx"}
