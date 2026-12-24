@@ -1830,16 +1830,6 @@ textarea.form-control { resize: vertical; min-height: 104px; }
   font-weight: 400;
   margin: 0 0 0.2rem;
 }
-.demo-label {
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: var(--muted);
-  margin-bottom: 0.5rem;
-}
-
 .step-num {
   display: none;
 }

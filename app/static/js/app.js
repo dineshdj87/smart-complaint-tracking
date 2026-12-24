@@ -38,19 +38,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Demo credential autofill on login page
-  document.querySelectorAll("[data-fill-email]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const email = document.getElementById("email");
-      const pwd = document.getElementById("password");
-      if (email && pwd) {
-        email.value = btn.dataset.fillEmail;
-        pwd.value = btn.dataset.fillPassword;
-        email.focus();
-      }
-    });
-  });
-
   // Character counter for complaint description
   const desc = document.getElementById("description");
   const descCount = document.getElementById("descCount");
