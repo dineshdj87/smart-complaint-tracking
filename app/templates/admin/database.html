@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Database Viewer{% endblock %}
+{% block crumb %}Database Viewer{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">Read-Only Inspector</div>
+      <h1 class="page-title">Database Viewer</h1>
+      <p class="page-subtitle">
+        Backend: <strong class="mono">{{ db_backend }}</strong> &middot;
+        <span class="mono">{{ db_location }}</span>
+      </p>
+    </div>
+    <div class="header-actions">
+      <a href="{{ url_for('admin.export_csv') }}" class="btn btn-light">Export Complaints CSV</a>
+      <a href="{{ url_for('admin.database_viewer', table=selected_table) }}" class="btn btn-dark">Refresh</a>
+    </div>
+  </div>
+
+  <div class="detail-layout" style="grid-template-columns:250px minmax(0, 1fr);">
+    <div class="card card-flush">
+      <div class="card-header">
+        <h2 class="card-title">Tables</h2>
+        <span class="card-sub mono">{{ table_stats|length }}</span>
+      </div>
+      <div>
+        {% for t in table_stats %}
+          <a href="{{ url_for('admin.database_viewer', table=t.name) }}"
+             class="notif-item {% if t.name == selected_table %}unread{% endif %}"
+             style="text-decoration:none;color:inherit;align-items:center;padding:0.72rem 1rem;">
+            <div style="min-width:0;">
+              <div class="mono" style="font-size:0.82rem;font-weight:700;color:{% if t.name == selected_table %}var(--accent){% else %}var(--ink){% endif %};">{{ t.name }}</div>
+              <div class="text-sm muted" style="font-size:0.73rem;line-height:1.25;">{{ t.description }}</div>
+            </div>
+            <span class="badge badge-low mono" style="margin-left:0.5rem;">{{ t.count }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card card-flush">
+      <div class="card-header">
+        <h2 class="card-title mono" style="font-family:var(--mono);font-size:1rem;">{{ selected_table }}</h2>
+        <span class="card-sub mono">{{ total }} row{{ '' if total == 1 else 's' }}{% if selected_table == 'users' %} &middot; password_hash hidden{% endif %}</span>
+      </div>
+      {% if records %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                {% for col in columns %}
+                  <th class="mono">{{ col }}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in records %}
+                <tr>
+                  {% for val in row %}
+                    <td class="text-sm" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ val if val is not none else '' }}">
+                      {% if val is none %}
+                        <span class="muted mono">NULL</span>
+                      {% elif val == '' %}
+                        <span class="muted">—</span>
+                      {% else %}
+                        {{ val }}
+                      {% endif %}
+                    </td>
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if total_pages > 1 %}
+          <div class="pagination">
+            <span class="mono">Page {{ page }} of {{ total_pages }} ({{ total }} rows)</span>
+            <div class="pagination-links">
+              {% if page > 1 %}
+                <a class="btn btn-light btn-sm" href="{{ url_for('admin.database_viewer', table=selected_table, page=page-1) }}">Previous</a>
+              {% endif %}
+              {% if page < total_pages %}
+                <a class="btn btn-light btn-sm" href="{{ url_for('admin.database_viewer', table=selected_table, page=page+1) }}">Next</a>
+              {% endif %}
+            </div>
+          </div>
+        {% endif %}
+      {% else %}
+        <div class="empty-state">
+          <h3>No rows in {{ selected_table }}</h3>
+          <p class="mb-0">This table is currently empty.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

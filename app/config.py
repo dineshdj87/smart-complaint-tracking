@@ -1,0 +1,36 @@
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+class Config:
+    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-change-in-production-9f8e7d6c")
+    DB_BACKEND = os.environ.get("DB_BACKEND", "sqlite").lower()
+    DATABASE_PATH = os.environ.get(
+        "DATABASE_PATH",
+        str(BASE_DIR / "instance" / "complaints.db"),
+    )
+    MYSQL_HOST = os.environ.get("MYSQL_HOST", "127.0.0.1")
+    MYSQL_PORT = int(os.environ.get("MYSQL_PORT", "3306"))
+    MYSQL_USER = os.environ.get("MYSQL_USER", "root")
+    MYSQL_PASSWORD = os.environ.get("MYSQL_PASSWORD", "")
+    MYSQL_DATABASE = os.environ.get("MYSQL_DATABASE", "smart_complaints")
+
+    UPLOAD_FOLDER = os.environ.get(
+        "UPLOAD_FOLDER",
+        str(BASE_DIR / "instance" / "uploads"),
+    )
+    MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH", str(5 * 1024 * 1024)))
+    ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "pdf", "txt", "doc", "docx"}
+
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    CSRF_ENABLED = True
+    ITEMS_PER_PAGE = 10
+
+
+class TestingConfig(Config):
+    TESTING = True
+    SECRET_KEY = "test-secret-key"
+    CSRF_ENABLED = True

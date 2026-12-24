@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block crumb %}Users{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">Directory</div>
+      <h1 class="page-title">User Management</h1>
+      <p class="page-subtitle">View registered accounts, adjust roles, or remove users (cascades their complaints and alerts).</p>
+    </div>
+  </div>
+
+  <div class="card card-flush">
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Unit</th>
+            <th>Role</th>
+            <th style="text-align:right;">Cases</th>
+            <th>Joined</th>
+            <th style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+            <tr>
+              <td><strong style="font-size:0.9rem;">{{ u.full_name }}</strong></td>
+              <td class="text-sm">{{ u.email }}</td>
+              <td class="text-sm muted">{{ u.department_label or "—" }}</td>
+              <td>
+                <span class="badge {% if u.role == 'admin' %}badge-assigned{% else %}badge-low{% endif %}">{{ u.role|upper }}</span>
+              </td>
+              <td style="text-align:right;font-weight:600;" class="mono">{{ u.complaint_count }}</td>
+              <td class="text-sm muted mono">{{ u.created_at[:10] }}</td>
+              <td style="text-align:right;white-space:nowrap;">
+                {% if u.id != current_user.id %}
+                  <div style="display:inline-flex;gap:0.4rem;align-items:center;">
+                    <form action="{{ url_for('admin.toggle_user_role', user_id=u.id) }}" method="post" class="inline-form" data-confirm="Change role for {{ u.full_name }}?">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-light btn-sm">
+                        {% if u.role == 'admin' %}Make User{% else %}Make Admin{% endif %}
+                      </button>
+                    </form>
+                    <form action="{{ url_for('admin.delete_user', user_id=u.id) }}" method="post" class="inline-form" data-confirm="Permanently delete {{ u.full_name }} ({{ u.email }}) and all {{ u.complaint_count }} associated complaint(s)? This cannot be undone.">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                    </form>
+                  </div>
+                {% else %}
+                  <span class="text-sm muted">Current</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

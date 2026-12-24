@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}My Dashboard{% endblock %}
+{% block crumb %}My Dashboard{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">My Desk</div>
+      <h1 class="page-title">Welcome, {{ current_user.full_name }}</h1>
+      <p class="page-subtitle">A live ledger of your submitted complaints and recent updates.</p>
+    </div>
+    <div class="header-actions">
+      <a href="{{ url_for('complaints.list_complaints') }}" class="btn btn-light">View All</a>
+      <a href="{{ url_for('complaints.new_complaint') }}" class="btn btn-primary">+ File Complaint</a>
+    </div>
+  </div>
+
+  <div class="kpi-ledger">
+    <div class="kpi-cell">
+      <span class="kpi-label">Total Submitted</span>
+      <div class="kpi-value">{{ stats.total }}</div>
+      <span class="kpi-sub">All time records</span>
+    </div>
+    <div class="kpi-cell">
+      <span class="kpi-label">Open Cases</span>
+      <div class="kpi-value ochre">{{ stats.open }}</div>
+      <span class="kpi-sub">Awaiting resolution</span>
+    </div>
+    <div class="kpi-cell">
+      <span class="kpi-label">In Progress</span>
+      <div class="kpi-value">{{ stats.in_progress }}</div>
+      <span class="kpi-sub">Actively worked on</span>
+    </div>
+    <div class="kpi-cell">
+      <span class="kpi-label">Resolved</span>
+      <div class="kpi-value accent">{{ stats.resolved }}</div>
+      <span class="kpi-sub">
+        {% if stats.avg_resolution_hours is not none %}Avg {{ stats.avg_resolution_hours }} hrs{% else %}Completed cases{% endif %}
+      </span>
+    </div>
+  </div>
+
+  <div class="detail-layout mt-2">
+    <div class="card card-flush">
+      <div class="card-header">
+        <h2 class="card-title">Recent complaints</h2>
+        <a href="{{ url_for('complaints.list_complaints') }}" class="text-sm" style="font-weight:600;">See all &rarr;</a>
+      </div>
+      {% if recent_complaints %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Case ID</th>
+                <th>Title</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in recent_complaints %}
+                <tr>
+                  <td><a href="{{ url_for('complaints.detail', complaint_code=c.complaint_code) }}" class="code-pill">{{ c.complaint_code }}</a></td>
+                  <td>
+                    <a href="{{ url_for('complaints.detail', complaint_code=c.complaint_code) }}" style="font-weight:600;color:var(--ink);">{{ c.title }}</a>
+                    <div class="text-sm muted">{{ c.category_name }} &middot; {{ c.department_name or "Pending Dept" }}</div>
+                  </td>
+                  <td><span class="badge badge-{{ c.priority|lower }}">{{ c.priority }}</span></td>
+                  <td>
+                    <span class="badge badge-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span>
+                    {% if is_overdue(c) %}<span class="badge badge-overdue">Overdue</span>{% endif %}
+                  </td>
+                  <td class="text-sm muted mono" style="white-space:nowrap;">{{ c.updated_at[:10] }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <h3>No complaints yet</h3>
+          <p>Submit your first complaint to receive a tracking ID and updates.</p>
+          <a href="{{ url_for('complaints.new_complaint') }}" class="btn btn-primary btn-sm">+ File Complaint</a>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="card card-flush">
+      <div class="card-header">
+        <h2 class="card-title">Latest alerts</h2>
+        <a href="{{ url_for('main.notifications') }}" class="text-sm" style="font-weight:600;">All alerts &rarr;</a>
+      </div>
+      {% if recent_notifications %}
+        {% for n in recent_notifications %}
+          <div class="notif-item {% if not n.is_read %}unread{% endif %}">
+            <div>
+              <div style="font-weight:600;font-size:0.87rem;">{{ n.title }}</div>
+              <div class="text-sm muted">{{ n.message }}</div>
+              <div class="text-sm muted mono mt-1" style="font-size:0.72rem;">{{ n.created_at }} UTC</div>
+            </div>
+            {% if n.complaint_code %}
+              <a href="{{ url_for('complaints.detail', complaint_code=n.complaint_code) }}" class="btn btn-light btn-sm" style="flex-shrink:0;">Open</a>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state"><p class="mb-0 text-sm">No notifications yet.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

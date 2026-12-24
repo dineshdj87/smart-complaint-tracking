@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}{{ complaint.complaint_code }}{% endblock %}
+{% block crumb %}Cases / {{ complaint.complaint_code }}{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem;">
+        <span class="code-pill" style="font-size:0.86rem;">{{ complaint.complaint_code }}</span>
+        <button type="button" class="btn btn-light btn-sm" data-copy="{{ complaint.complaint_code }}">Copy ID</button>
+        <span class="badge badge-{{ complaint.status|lower|replace(' ', '-') }}">{{ complaint.status }}</span>
+        <span class="badge badge-{{ complaint.priority|lower }}">{{ complaint.priority }}</span>
+        {% if is_overdue(complaint) %}<span class="badge badge-overdue">SLA Overdue</span>{% endif %}
+      </div>
+      <h1 class="page-title">{{ complaint.title }}</h1>
+      <p class="page-subtitle">
+        Filed by <strong>{{ complaint.reporter_name }}</strong>
+        {% if is_admin %}({{ complaint.reporter_email }}){% endif %}
+        on <span class="mono">{{ complaint.created_at }} UTC</span>
+      </p>
+    </div>
+    <a href="{{ url_for('admin.complaints') if is_admin else url_for('complaints.list_complaints') }}" class="btn btn-light">&larr; Back to List</a>
+  </div>
+
+  <div class="card mb-2">
+    {% if complaint.status != 'Rejected' %}
+      {% set current_idx = status_steps.index(complaint.status) if complaint.status in status_steps else 0 %}
+      <div class="stepper">
+        {% for step in status_steps %}
+          {% set idx = loop.index0 %}
+          <div class="step {% if idx < current_idx or complaint.status == 'Closed' %}done{% elif idx == current_idx %}current{% endif %}">
+            <div class="step-dot">{% if idx < current_idx or complaint.status == 'Closed' %}&#10003;{% else %}{{ loop.index }}{% endif %}</div>
+            <div class="step-label">{{ step }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="alert alert-danger mb-0">This complaint has been marked as <strong>Rejected</strong>.</div>
+    {% endif %}
+  </div>
+
+  <div class="detail-layout">
+    <div style="display:flex;flex-direction:column;gap:1.2rem;">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Case summary</h2></div>
+        <p style="white-space:pre-line;margin:0;color:var(--ink-2);">{{ complaint.description }}</p>
+
+        <div class="meta-grid mt-2" style="padding-top:1rem;border-top:1px solid var(--border);">
+          <div><div class="meta-label">Category</div><div class="meta-value">{{ complaint.category_name }}</div></div>
+          <div><div class="meta-label">Department</div><div class="meta-value">{{ complaint.department_name or "Unassigned" }}</div></div>
+          <div><div class="meta-label">Handler</div><div class="meta-value">{{ complaint.assigned_to or "Not assigned" }}</div></div>
+          <div><div class="meta-label">Location / Ref</div><div class="meta-value">{{ complaint.location or "—" }}</div></div>
+          <div><div class="meta-label">SLA Due</div><div class="meta-value mono" style="font-size:0.82rem;">{{ complaint.sla_due_at or "—" }} UTC</div></div>
+          <div>
+            <div class="meta-label">Attachment</div>
+            <div class="meta-value">
+              {% if complaint.attachment_stored_name %}
+                <a href="{{ url_for('complaints.download_attachment', complaint_code=complaint.complaint_code) }}">{{ complaint.attachment_original_name }}</a>
+              {% else %}None{% endif %}
+            </div>
+          </div>
+        </div>
+
+        {% if complaint.resolution_summary %}
+          <div class="alert alert-success mt-2" style="display:block;">
+            <div style="font-weight:700;margin-bottom:0.2rem;">Resolution Summary</div>
+            <div>{{ complaint.resolution_summary }}</div>
+            {% if complaint.resolved_at %}<div class="text-sm mono mt-1">Resolved {{ complaint.resolved_at }} UTC</div>{% endif %}
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Activity &amp; correspondence</h2>
+          <span class="card-sub mono">{{ updates|length }} entr{{ 'y' if updates|length == 1 else 'ies' }}</span>
+        </div>
+        <ul class="timeline">
+          {% for u in updates %}
+            <li class="timeline-item {% if u.is_internal %}internal{% endif %}">
+              <div class="timeline-meta">
+                <strong style="color:var(--ink);">{{ u.actor_name or "System" }}</strong>
+                {% if u.actor_role == 'admin' %}<span class="badge badge-assigned">Admin</span>{% endif %}
+                {% if u.is_internal %}<span class="badge badge-internal">Internal</span>{% endif %}
+                {% if u.old_status and u.new_status and u.old_status != u.new_status %}<span>{{ u.old_status }} &rarr;</span>{% endif %}
+                {% if u.new_status %}<span class="badge badge-{{ u.new_status|lower|replace(' ', '-') }}">{{ u.new_status }}</span>{% endif %}
+                <span class="mono" style="font-size:0.72rem;">{{ u.created_at }} UTC</span>
+              </div>
+              <div class="timeline-body">{{ u.note }}</div>
+            </li>
+          {% else %}
+            <li class="muted text-sm">No activity logged yet.</li>
+          {% endfor %}
+        </ul>
+
+        <form action="{{ url_for('complaints.add_comment', complaint_code=complaint.complaint_code) }}" method="post" class="mt-2" style="padding-top:1rem;border-top:1px solid var(--border);">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="form-group">
+            <label class="form-label" for="note">Post a reply</label>
+            <textarea class="form-control" id="note" name="note" rows="3" required minlength="3" placeholder="Add follow-up details or respond to the latest update..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Post Reply</button>
+        </form>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:1.2rem;">
+      {% if is_admin %}
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">Case controls</h2></div>
+          <form action="{{ url_for('admin.update_complaint', complaint_code=complaint.complaint_code) }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+              <label class="form-label" for="status">Status</label>
+              <select class="form-select" id="status" name="status">
+                {% for s in all_statuses %}
+                  <option value="{{ s }}" {% if complaint.status == s %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="department_id">Assign Department</label>
+              <select class="form-select" id="department_id" name="department_id">
+                <option value="">Unassigned</option>
+                {% for d in departments %}
+                  <option value="{{ d.id }}" {% if complaint.department_id == d.id %}selected{% endif %}>{{ d.name }} ({{ d.code }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="assigned_to">Handler Name</label>
+              <input class="form-control" type="text" id="assigned_to" name="assigned_to" value="{{ complaint.assigned_to or '' }}" placeholder="e.g., Arjun Mehta">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="resolution_summary">Resolution Summary</label>
+              <textarea class="form-control" id="resolution_summary" name="resolution_summary" rows="3" placeholder="Explain how the issue was resolved...">{{ complaint.resolution_summary or '' }}</textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="admin_note">Update Note</label>
+              <textarea class="form-control" id="admin_note" name="note" rows="2" placeholder="Optional note recorded in timeline..."></textarea>
+            </div>
+            <div class="form-group">
+              <label class="checkbox-row">
+                <input type="checkbox" name="is_internal" value="1">
+                <span>Internal note (admins only)</span>
+              </label>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Save &amp; Notify User</button>
+          </form>
+          <form action="{{ url_for('admin.delete_complaint', complaint_code=complaint.complaint_code) }}" method="post" class="mt-2" data-confirm="Permanently delete {{ complaint.complaint_code }}? This cannot be undone.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-danger btn-sm btn-block">Delete Case</button>
+          </form>
+        </div>
+      {% else %}
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">Actions</h2></div>
+          {% if complaint.status == 'Resolved' %}
+            <p class="text-sm muted">This complaint is marked as resolved. Confirm closure or reopen if the issue persists.</p>
+            <form action="{{ url_for('complaints.user_status_action', complaint_code=complaint.complaint_code) }}" method="post" class="mb-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="close">
+              <button type="submit" class="btn btn-success btn-block">Confirm &amp; Close</button>
+            </form>
+            <form action="{{ url_for('complaints.user_status_action', complaint_code=complaint.complaint_code) }}" method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="reopen">
+              <div class="form-group"><input class="form-control" type="text" name="reason" placeholder="Reason for reopening (optional)"></div>
+              <button type="submit" class="btn btn-light btn-block">Reopen Case</button>
+            </form>
+          {% elif complaint.status == 'Closed' %}
+            <p class="text-sm muted">This case is closed. Reopen it if the problem reoccurs.</p>
+            <form action="{{ url_for('complaints.user_status_action', complaint_code=complaint.complaint_code) }}" method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="reopen">
+              <div class="form-group"><input class="form-control" type="text" name="reason" placeholder="Describe why it needs reopening"></div>
+              <button type="submit" class="btn btn-light btn-block">Reopen Case</button>
+            </form>
+          {% else %}
+            <p class="text-sm muted mb-0">Currently <strong>{{ complaint.status }}</strong>. You will be alerted automatically when an administrator updates this case.</p>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <div class="card">
+        <h3 class="card-title mb-1">Public tracker</h3>
+        <p class="text-sm muted mb-1">Share this ID to check public status updates without signing in.</p>
+        <a href="{{ url_for('main.track', code=complaint.complaint_code) }}" class="btn btn-light btn-sm btn-block">Open Public View &rarr;</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

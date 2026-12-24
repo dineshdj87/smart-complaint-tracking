@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<div class="auth-split">
+  <aside class="auth-poster">
+    <div>
+      <div class="page-eyebrow" style="color:#e69573;">New Reporter</div>
+      <h2 class="auth-poster-quote">Open an account in under a minute.</h2>
+      <p>Every complaint you file stays linked to your account with live status alerts, file attachments, and confirmation controls.</p>
+    </div>
+    <ul class="auth-poster-list">
+      <li><span class="mono">01</span><span>Track all filed cases in one dashboard</span></li>
+      <li><span class="mono">02</span><span>Receive live status-change notifications</span></li>
+      <li><span class="mono">03</span><span>Confirm closure or reopen resolved issues</span></li>
+    </ul>
+  </aside>
+
+  <div class="auth-panel">
+    <h1>Create account</h1>
+    <p class="muted text-sm mb-2">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+
+    <form action="{{ url_for('auth.register') }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label class="form-label">Account Role</label>
+        <div class="role-switch" role="radiogroup" aria-label="Select account role">
+          <label class="role-option">
+            <input type="radio" name="role" value="user" {% if form_data.get('role', 'user') != 'admin' %}checked{% endif %}>
+            <span>
+              <strong>User</strong>
+              <small>File &amp; track complaints</small>
+            </span>
+          </label>
+          <label class="role-option">
+            <input type="radio" name="role" value="admin" {% if form_data.get('role') == 'admin' %}checked{% endif %}>
+            <span>
+              <strong>Admin</strong>
+              <small>Manage queue &amp; users</small>
+            </span>
+          </label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="full_name">Full Name</label>
+        <input class="form-control" type="text" id="full_name" name="full_name" value="{{ form_data.get('full_name', '') }}" required placeholder="Dinesh Kumar">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="email">Email Address</label>
+        <input class="form-control" type="email" id="email" name="email" value="{{ form_data.get('email', '') }}" required placeholder="you@example.com">
+      </div>
+      <div class="grid-2" style="gap:0.75rem;">
+        <div class="form-group">
+          <label class="form-label" for="phone">Phone (optional)</label>
+          <input class="form-control" type="text" id="phone" name="phone" value="{{ form_data.get('phone', '') }}" placeholder="+91-9876543210">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="department_label">Unit / Dept (optional)</label>
+          <input class="form-control" type="text" id="department_label" name="department_label" value="{{ form_data.get('department_label', '') }}" placeholder="Engineering">
+        </div>
+      </div>
+      <div class="grid-2" style="gap:0.75rem;">
+        <div class="form-group">
+          <label class="form-label" for="password">Password</label>
+          <input class="form-control" type="password" id="password" name="password" required minlength="8" placeholder="Min. 8 chars">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="confirm_password">Confirm</label>
+          <input class="form-control" type="password" id="confirm_password" name="confirm_password" required minlength="8" placeholder="Repeat password">
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

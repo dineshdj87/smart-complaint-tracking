@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block crumb %}Account / Alerts{% endblock %}
+{% block content %}
+<div class="container container-narrow">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">Activity Feed</div>
+      <h1 class="page-title">Notifications</h1>
+      <p class="page-subtitle">Updates on submissions, department assignments, replies, and resolutions.</p>
+    </div>
+    {% if unread_notifications > 0 %}
+      <form action="{{ url_for('main.mark_all_notifications_read') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-light btn-sm">Mark all as read</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="card card-flush">
+    {% if notifications %}
+      {% for n in notifications %}
+        <div class="notif-item {% if not n.is_read %}unread{% endif %}">
+          <div>
+            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+              <strong>{{ n.title }}</strong>
+              {% if not n.is_read %}<span class="badge badge-assigned">Unread</span>{% endif %}
+              {% if n.complaint_code %}<a href="{{ url_for('complaints.detail', complaint_code=n.complaint_code) }}" class="code-pill">{{ n.complaint_code }}</a>{% endif %}
+            </div>
+            <p class="text-sm mt-1 mb-0" style="color:var(--ink-2);">{{ n.message }}</p>
+            <div class="text-sm muted mono mt-1" style="font-size:0.74rem;">{{ n.created_at }} UTC</div>
+          </div>
+          <div style="display:flex;gap:0.4rem;flex-shrink:0;">
+            {% if n.complaint_code %}
+              <a href="{{ url_for('complaints.detail', complaint_code=n.complaint_code) }}" class="btn btn-light btn-sm">View</a>
+            {% endif %}
+            {% if not n.is_read %}
+              <form action="{{ url_for('main.mark_notification_read', notification_id=n.id) }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-light btn-sm">Mark read</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state">
+        <h3>All caught up</h3>
+        <p class="mb-0">No notifications have arrived yet.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

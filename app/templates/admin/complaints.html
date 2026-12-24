@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}All Complaints{% endblock %}
+{% block crumb %}Operations / All Complaints{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">Operations</div>
+      <h1 class="page-title">All complaints</h1>
+      <p class="page-subtitle mono" style="font-size:0.82rem;">{{ total }} record{{ '' if total == 1 else 's' }} match the current filter.</p>
+    </div>
+    <div class="header-actions">
+      <a href="{{ url_for('admin.export_csv', **filters) }}" class="btn btn-light">Export Filtered CSV</a>
+      <a href="{{ url_for('complaints.new_complaint') }}" class="btn btn-primary">+ Log Complaint</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <form method="get" action="{{ url_for('admin.complaints') }}">
+      <div class="filter-bar">
+        <div>
+          <label class="form-label" for="q">Search</label>
+          <input class="form-control" type="text" id="q" name="q" value="{{ filters.q }}" placeholder="ID, title, reporter, location...">
+        </div>
+        <div>
+          <label class="form-label" for="status">Status</label>
+          <select class="form-select" id="status" name="status">
+            <option value="">All Statuses</option>
+            <option value="open" {% if filters.status == 'open' %}selected{% endif %}>All Open</option>
+            {% for s in all_statuses %}
+              <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="priority">Priority</label>
+          <select class="form-select" id="priority" name="priority">
+            <option value="">All Priorities</option>
+            {% for p in all_priorities %}
+              <option value="{{ p }}" {% if filters.priority == p %}selected{% endif %}>{{ p }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="department_id">Department</label>
+          <select class="form-select" id="department_id" name="department_id">
+            <option value="">All Departments</option>
+            <option value="unassigned" {% if filters.department_id == 'unassigned' %}selected{% endif %}>Unassigned Only</option>
+            {% for d in departments %}
+              <option value="{{ d.id }}" {% if filters.department_id == (d.id|string) %}selected{% endif %}>{{ d.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="category_id">Category</label>
+          <select class="form-select" id="category_id" name="category_id">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+              <option value="{{ cat.id }}" {% if filters.category_id == (cat.id|string) %}selected{% endif %}>{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn-dark">Apply</button>
+      </div>
+
+      <div class="filter-bar-extended">
+        <div>
+          <label class="form-label" for="date_from">From Date</label>
+          <input class="form-control" type="date" id="date_from" name="date_from" value="{{ filters.date_from }}">
+        </div>
+        <div>
+          <label class="form-label" for="date_to">To Date</label>
+          <input class="form-control" type="date" id="date_to" name="date_to" value="{{ filters.date_to }}">
+        </div>
+        <div>
+          <label class="form-label" for="sort">Sort By</label>
+          <select class="form-select" id="sort" name="sort">
+            <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Newest First</option>
+            <option value="oldest" {% if filters.sort == 'oldest' %}selected{% endif %}>Oldest First</option>
+            <option value="updated" {% if filters.sort == 'updated' %}selected{% endif %}>Recently Updated</option>
+            <option value="priority" {% if filters.sort == 'priority' %}selected{% endif %}>Highest Priority</option>
+            <option value="sla" {% if filters.sort == 'sla' %}selected{% endif %}>SLA Deadline</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:flex-end;">
+          <a href="{{ url_for('admin.complaints') }}" class="btn btn-light">Clear Filters</a>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <div class="card card-flush mt-2">
+    {% if complaints %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Case ID</th>
+              <th>Complaint &amp; Reporter</th>
+              <th>Department</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Filed</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in complaints %}
+              <tr>
+                <td><a href="{{ url_for('complaints.detail', complaint_code=c.complaint_code) }}" class="code-pill">{{ c.complaint_code }}</a></td>
+                <td>
+                  <a href="{{ url_for('complaints.detail', complaint_code=c.complaint_code) }}" style="font-weight:600;color:var(--ink);">{{ c.title }}</a>
+                  <div class="text-sm muted">{{ c.reporter_name }} &middot; {{ c.category_name }}</div>
+                </td>
+                <td class="text-sm">
+                  {{ c.department_name or "Unassigned" }}
+                  {% if c.assigned_to %}<div class="text-sm muted">{{ c.assigned_to }}</div>{% endif %}
+                </td>
+                <td><span class="badge badge-{{ c.priority|lower }}">{{ c.priority }}</span></td>
+                <td>
+                  <span class="badge badge-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span>
+                  {% if is_overdue(c) %}<span class="badge badge-overdue">Overdue</span>{% endif %}
+                </td>
+                <td class="text-sm muted mono" style="white-space:nowrap;">{{ c.created_at[:10] }}</td>
+                <td style="text-align:right;"><a href="{{ url_for('complaints.detail', complaint_code=c.complaint_code) }}" class="btn btn-light btn-sm">Manage</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if total_pages > 1 %}
+        <div class="pagination">
+          <span class="mono">Page {{ page }} of {{ total_pages }} ({{ total }} total)</span>
+          <div class="pagination-links">
+            {% if page > 1 %}
+              <a class="btn btn-light btn-sm" href="{{ url_for('admin.complaints', page=page-1, **filters) }}">Previous</a>
+            {% endif %}
+            {% if page < total_pages %}
+              <a class="btn btn-light btn-sm" href="{{ url_for('admin.complaints', page=page+1, **filters) }}">Next</a>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+    {% else %}
+      <div class="empty-state">
+        <h3>No matching complaints</h3>
+        <p class="mb-0">Try clearing the active filter criteria.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

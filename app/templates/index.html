@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <div class="hero-kicker">Grievance &amp; Resolution Registry</div>
+    <h1>Every issue logged, routed, and <em>resolved on record.</em></h1>
+    <p class="hero-lead">
+      A clear, accountable desk for filing complaints with supporting evidence,
+      assigning them to the responsible department, tracking SLA deadlines, and
+      keeping reporters informed through verified closure.
+    </p>
+    <div class="hero-actions">
+      {% if current_user %}
+        <a href="{{ url_for('admin.dashboard') if current_user.role == 'admin' else url_for('main.dashboard') }}" class="btn btn-primary">Open Dashboard</a>
+        <a href="{{ url_for('complaints.new_complaint') }}" class="btn btn-light">File a Complaint</a>
+      {% else %}
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary">Register an Account</a>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-light">Sign In to Desk</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="ledger-card">
+    <div class="ledger-head">
+      <span>Public Case Register</span>
+      <span class="ledger-live">Live</span>
+    </div>
+    <div class="ledger-lookup">
+      <label for="homeCode">Look up a complaint by tracking ID</label>
+      <form action="{{ url_for('main.track') }}" method="get" class="lookup-row">
+        <input id="homeCode" type="text" name="code" class="form-control mono" placeholder="CMP-2026-0001" required>
+        <button type="submit" class="btn btn-dark">Lookup</button>
+      </form>
+    </div>
+    <div class="ledger-stats">
+      <div>
+        <div class="ledger-stat-num">{{ "%02d"|format(stats.total) }}</div>
+        <div class="ledger-stat-label">Logged</div>
+      </div>
+      <div>
+        <div class="ledger-stat-num">{{ "%02d"|format(stats.open) }}</div>
+        <div class="ledger-stat-label">Active</div>
+      </div>
+      <div>
+        <div class="ledger-stat-num">{{ "%02d"|format(stats.resolved) }}</div>
+        <div class="ledger-stat-label">Resolved</div>
+      </div>
+    </div>
+    <div class="ledger-preview-rows">
+      <div class="ledger-mini-row">
+        <span class="muted">Format</span>
+        <span class="mono">CMP-YYYY-NNNN</span>
+      </div>
+      <div class="ledger-mini-row">
+        <span class="muted">Priority SLA</span>
+        <span>6h / 24h / 72h / 120h</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="workflow-strip">
+  <div class="workflow-grid">
+    <div class="workflow-item">
+      <div class="workflow-num">01 / INTAKE</div>
+      <h3>Structured filing &amp; ID</h3>
+      <p>Capture category, priority, location, and optional attachments. A unique tracking code and SLA target are issued automatically.</p>
+    </div>
+    <div class="workflow-item">
+      <div class="workflow-num">02 / ROUTING</div>
+      <h3>Department triage</h3>
+      <p>Categories map to default departments automatically. Admins assign handlers, record internal notes, and export filtered CSV logs.</p>
+    </div>
+    <div class="workflow-item">
+      <div class="workflow-num">03 / CLOSURE</div>
+      <h3>Verified resolution</h3>
+      <p>Status changes trigger instant in-app alerts and audit entries. Reporters can confirm closure or reopen the case if needed.</p>
+    </div>
+  </div>
+</section>
+
+<section class="directory-section">
+  <div class="directory-head">
+    <div>
+      <div class="page-eyebrow">Service Scope</div>
+      <h2 class="page-title" style="font-size:1.65rem;">Supported complaint categories</h2>
+    </div>
+    <a href="{{ url_for('complaints.new_complaint') }}" class="btn btn-light btn-sm">File under a category &rarr;</a>
+  </div>
+  <div class="directory-grid">
+    {% for cat in categories %}
+      <a href="{{ url_for('complaints.new_complaint') }}" class="directory-row">
+        <div>
+          <div class="directory-row-name">{{ cat.name }}</div>
+          <div class="directory-row-desc">{{ cat.description }}</div>
+        </div>
+        <span class="directory-arrow" aria-hidden="true">&rarr;</span>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

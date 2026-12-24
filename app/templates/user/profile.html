@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}My Profile{% endblock %}
+{% block crumb %}Account / Profile{% endblock %}
+{% block content %}
+<div class="container container-narrow">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">Account</div>
+      <h1 class="page-title">Profile Settings</h1>
+      <p class="page-subtitle">Manage your contact details and account password.</p>
+    </div>
+    <span class="badge badge-assigned">Role: {{ current_user.role|upper }}</span>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Account details</h2></div>
+      <form action="{{ url_for('main.profile') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="update_profile">
+        <div class="form-group">
+          <label class="form-label" for="email">Email Address</label>
+          <input class="form-control" type="email" id="email" value="{{ current_user.email }}" disabled>
+          <span class="form-hint">Your email address is used to sign in.</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="full_name">Full Name</label>
+          <input class="form-control" type="text" id="full_name" name="full_name" value="{{ current_user.full_name }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="phone">Phone Number</label>
+          <input class="form-control" type="text" id="phone" name="phone" value="{{ current_user.phone or '' }}" placeholder="+91-9876543210">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="department_label">Department / Unit</label>
+          <input class="form-control" type="text" id="department_label" name="department_label" value="{{ current_user.department_label or '' }}" placeholder="Engineering">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="address">Address / Location</label>
+          <input class="form-control" type="text" id="address" name="address" value="{{ current_user.address or '' }}" placeholder="Block A, Floor 2">
+        </div>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </form>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:1.2rem;">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Change password</h2></div>
+        <form action="{{ url_for('main.profile') }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="change_password">
+          <div class="form-group">
+            <label class="form-label" for="current_password">Current Password</label>
+            <input class="form-control" type="password" id="current_password" name="current_password" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="new_password">New Password</label>
+            <input class="form-control" type="password" id="new_password" name="new_password" required minlength="8">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="confirm_password">Confirm New Password</label>
+            <input class="form-control" type="password" id="confirm_password" name="confirm_password" required minlength="8">
+          </div>
+          <button type="submit" class="btn btn-light">Update Password</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Account summary</h2></div>
+        <div class="meta-grid">
+          <div>
+            <div class="meta-label">Member Since</div>
+            <div class="meta-value mono">{{ current_user.created_at[:10] }}</div>
+          </div>
+          <div>
+            <div class="meta-label">{% if current_user.role == 'admin' %}System Cases{% else %}My Complaints{% endif %}</div>
+            <div class="meta-value mono">{{ stats.total }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

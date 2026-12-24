@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Error{% endblock %}
+{% block content %}
+<div class="container container-narrow">
+  <div class="card empty-state">
+    <div class="mono muted mb-1">HTTP 500</div>
+    <h3>Something went wrong</h3>
+    <p>{{ message or "An unexpected error occurred while processing your request." }}</p>
+    <a href="{{ url_for('main.index') }}" class="btn btn-dark btn-sm mt-1">Return Home</a>
+  </div>
+</div>
+{% endblock %}

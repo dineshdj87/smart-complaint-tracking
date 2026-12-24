@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}New Complaint{% endblock %}
+{% block crumb %}Workspace / New Complaint{% endblock %}
+{% block content %}
+<div class="container container-narrow">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">New Entry</div>
+      <h1 class="page-title">Register a complaint</h1>
+      <p class="page-subtitle">A unique tracking ID and SLA target deadline will be assigned automatically.</p>
+    </div>
+    <a href="{{ url_for('complaints.list_complaints') }}" class="btn btn-light">Back to List</a>
+  </div>
+
+  <div class="card">
+    <form action="{{ url_for('complaints.new_complaint') }}" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label class="form-label" for="title">Complaint Title</label>
+        <input class="form-control" type="text" id="title" name="title" value="{{ form_data.get('title', '') }}" required minlength="5" maxlength="200" placeholder="Short summary (e.g., Wi-Fi outage on 3rd floor wing B)">
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label" for="category_id">Category</label>
+          <select class="form-select" id="category_id" name="category_id" required>
+            <option value="">Select category...</option>
+            {% for cat in categories %}
+              <option value="{{ cat.id }}" {% if form_data.get('category_id') == (cat.id|string) %}selected{% endif %}>{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+          <span class="form-hint">Routes automatically to the default department.</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="priority">Priority Level</label>
+          <select class="form-select" id="priority" name="priority" required>
+            <option value="Low" {% if form_data.get('priority') == 'Low' %}selected{% endif %}>Low &mdash; 120 hrs SLA</option>
+            <option value="Medium" {% if form_data.get('priority', 'Medium') == 'Medium' %}selected{% endif %}>Medium &mdash; 72 hrs SLA</option>
+            <option value="High" {% if form_data.get('priority') == 'High' %}selected{% endif %}>High &mdash; 24 hrs SLA</option>
+            <option value="Critical" {% if form_data.get('priority') == 'Critical' %}selected{% endif %}>Critical &mdash; 6 hrs SLA</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="location">Location or Reference (optional)</label>
+        <input class="form-control" type="text" id="location" name="location" value="{{ form_data.get('location', '') }}" placeholder="e.g., Block B Room 204, Invoice #4421">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Detailed Description</label>
+        <textarea class="form-control" id="description" name="description" rows="5" required minlength="15" placeholder="Describe what happened, when it started, and any steps already tried...">{{ form_data.get('description', '') }}</textarea>
+        <span class="form-hint mono" id="descCount">0 characters</span>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="attachment">Supporting Attachment (optional)</label>
+        <input class="form-control" type="file" id="attachment" name="attachment" accept=".png,.jpg,.jpeg,.gif,.pdf,.txt,.doc,.docx">
+        <span class="form-hint">PNG, JPG, GIF, PDF, TXT, DOC, DOCX &middot; Max 5 MB</span>
+      </div>
+      <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+        <button type="submit" class="btn btn-primary">Submit Complaint &rarr;</button>
+        <a href="{{ url_for('complaints.list_complaints') }}" class="btn btn-light">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

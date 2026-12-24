@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block crumb %}Operations Overview{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">Operations Desk</div>
+      <h1 class="page-title">Admin Dashboard</h1>
+      <p class="page-subtitle">Monitor complaint volume, SLA deadlines, and department workload at a glance.</p>
+    </div>
+    <div class="header-actions">
+      <a href="{{ url_for('admin.export_csv') }}" class="btn btn-light">Export CSV</a>
+      <a href="{{ url_for('admin.complaints') }}" class="btn btn-primary">Manage Queue &rarr;</a>
+    </div>
+  </div>
+
+  <div class="kpi-ledger">
+    <div class="kpi-cell">
+      <span class="kpi-label">Total Logged</span>
+      <div class="kpi-value">{{ stats.total }}</div>
+      <span class="kpi-sub">{{ stats.unassigned_open }} unassigned open</span>
+    </div>
+    <div class="kpi-cell">
+      <span class="kpi-label">Active / Open</span>
+      <div class="kpi-value ochre">{{ stats.open }}</div>
+      <span class="kpi-sub">{{ stats.in_progress }} in progress</span>
+    </div>
+    <div class="kpi-cell">
+      <span class="kpi-label">SLA Overdue</span>
+      <div class="kpi-value rust">{{ stats.overdue }}</div>
+      <span class="kpi-sub">{{ stats.critical_open }} critical open</span>
+    </div>
+    <div class="kpi-cell">
+      <span class="kpi-label">Resolved / Closed</span>
+      <div class="kpi-value accent">{{ stats.resolved }}</div>
+      <span class="kpi-sub">
+        {% if stats.avg_resolution_hours is not none %}Avg {{ stats.avg_resolution_hours }} hrs{% else %}No resolved cases yet{% endif %}
+      </span>
+    </div>
+  </div>
+
+  <div class="card mt-2">
+    <div class="card-header">
+      <h2 class="card-title">Status distribution</h2>
+      <span class="card-sub mono">{{ stats.total }} total records</span>
+    </div>
+    {% if stats.total > 0 %}
+      <div class="ribbon-bar" role="img" aria-label="Complaint status distribution">
+        {% for status, count in stats.status_counts.items() %}
+          {% if count > 0 %}
+            <div class="ribbon-seg seg-{{ status|lower|replace(' ', '-') }}" style="width:{{ (count / stats.total * 100)|round(2) }}%;" title="{{ status }}: {{ count }}"></div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    {% endif %}
+    <div class="grid-3">
+      <div>
+        <div class="kpi-label mb-1">By Status</div>
+        {% set max_s = (stats.status_counts.values()|max) if stats.total > 0 else 1 %}
+        {% for status, count in stats.status_counts.items() %}
+          <div class="bar-row">
+            <span>{{ status }}</span>
+            <div class="bar-track">
+              <div class="bar-fill {% if status == 'In Progress' %}fill-ochre{% elif status == 'Rejected' %}fill-rust{% elif status == 'Submitted' %}fill-steel{% elif status == 'Under Review' %}fill-plum{% elif status == 'Closed' %}fill-stone{% endif %}"
+                   style="width:{{ (count / (max_s or 1) * 100)|round|int }}%;"></div>
+            </div>
+            <span class="bar-count">{{ count }}</span>
+          </div>
+        {% endfor %}
+      </div>
+
+      <div>
+        <div class="kpi-label mb-1">By Priority</div>
+        {% set max_p = (stats.priority_counts.values()|max) if stats.total > 0 else 1 %}
+        {% for priority, count in stats.priority_counts.items() %}
+          <div class="bar-row">
+            <span>{{ priority }}</span>
+            <div class="bar-track">
+              <div class="bar-fill {% if priority == 'Critical' %}fill-rust{% elif priority == 'High' %}fill-ochre{% elif priority == 'Medium' %}fill-steel{% else %}fill-stone{% endif %}"
+                   style="width:{{ (count / (max_p or 1) * 100)|round|int }}%;"></div>
+            </div>
+            <span class="bar-count">{{ count }}</span>
+          </div>
+        {% endfor %}
+      </div>
+
+      <div>
+        <div class="kpi-label mb-1">Department Load</div>
+        {% for d in stats.department_rows %}
+          <div class="bar-row">
+            <span title="{{ d.name }}"><strong class="mono">{{ d.code }}</strong> <span class="muted">({{ d.open_cnt or 0 }} open)</span></span>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:{{ (d.total / (stats.total or 1) * 100)|round|int }}%;"></div>
+            </div>
+            <span class="bar-count">{{ d.total }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="detail-layout mt-2">
+    <div class="card card-flush">
+      <div class="card-header">
+        <h2 class="card-title">Recent submissions</h2>
+        <a href="{{ url_for('admin.complaints') }}" class="text-sm" style="font-weight:600;">Full queue &rarr;</a>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Case ID</th>
+              <th>Complaint</th>
+              <th>Dept</th>
+              <th>Priority</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in recent_complaints %}
+              <tr>
+                <td><a href="{{ url_for('complaints.detail', complaint_code=c.complaint_code) }}" class="code-pill">{{ c.complaint_code }}</a></td>
+                <td>
+                  <a href="{{ url_for('complaints.detail', complaint_code=c.complaint_code) }}" style="font-weight:600;color:var(--ink);">{{ c.title }}</a>
+                  <div class="text-sm muted">{{ c.reporter_name }} &middot; <span class="mono">{{ c.created_at[:10] }}</span></div>
+                </td>
+                <td class="text-sm muted">{{ c.department_code or "—" }}</td>
+                <td><span class="badge badge-{{ c.priority|lower }}">{{ c.priority }}</span></td>
+                <td>
+                  <span class="badge badge-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span>
+                  {% if is_overdue(c) %}<span class="badge badge-overdue">Overdue</span>{% endif %}
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="muted" style="text-align:center;padding:2rem;">No complaints submitted yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card card-flush">
+      <div class="card-header">
+        <h2 class="card-title">Priority attention</h2>
+        <span class="card-sub mono">{{ urgent_complaints|length }} open</span>
+      </div>
+      {% for u in urgent_complaints %}
+        <div class="notif-item">
+          <div style="min-width:0;">
+            <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;">
+              <a href="{{ url_for('complaints.detail', complaint_code=u.complaint_code) }}" class="code-pill">{{ u.complaint_code }}</a>
+              <span class="badge badge-{{ u.priority|lower }}">{{ u.priority }}</span>
+              {% if is_overdue(u) %}<span class="badge badge-overdue">Overdue</span>{% endif %}
+            </div>
+            <div style="font-weight:600;font-size:0.87rem;margin-top:0.3rem;line-height:1.3;">{{ u.title }}</div>
+            <div class="text-sm muted mt-1">{{ u.department_name or "Unassigned" }} &middot; Due <span class="mono">{{ (u.sla_due_at or '')[:16] }}</span></div>
+          </div>
+          <a href="{{ url_for('complaints.detail', complaint_code=u.complaint_code) }}" class="btn btn-light btn-sm" style="flex-shrink:0;">Handle</a>
+        </div>
+      {% else %}
+        <div class="empty-state" style="padding:2rem 1.25rem;">
+          <p class="mb-0 text-sm">No urgent open complaints right now.</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

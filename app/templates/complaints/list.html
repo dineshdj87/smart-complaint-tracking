@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}My Complaints{% endblock %}
+{% block crumb %}Workspace / My Complaints{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">Case Ledger</div>
+      <h1 class="page-title">{% if current_user.role == 'admin' %}All complaints{% else %}My complaints{% endif %}</h1>
+      <p class="page-subtitle">{{ total }} record{{ '' if total == 1 else 's' }} found. Filter by status, priority, category, or sort order.</p>
+    </div>
+    <a href="{{ url_for('complaints.new_complaint') }}" class="btn btn-primary">+ New Complaint</a>
+  </div>
+
+  <div class="card">
+    <form method="get" action="{{ url_for('complaints.list_complaints') }}">
+      <div class="filter-bar">
+        <div>
+          <label class="form-label" for="q">Search</label>
+          <input class="form-control" type="text" id="q" name="q" value="{{ filters.q }}" placeholder="ID, title, description, location...">
+        </div>
+        <div>
+          <label class="form-label" for="status">Status</label>
+          <select class="form-select" id="status" name="status">
+            <option value="">All Statuses</option>
+            <option value="open" {% if filters.status == 'open' %}selected{% endif %}>All Open</option>
+            {% for s in all_statuses %}
+              <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="priority">Priority</label>
+          <select class="form-select" id="priority" name="priority">
+            <option value="">All Priorities</option>
+            {% for p in all_priorities %}
+              <option value="{{ p }}" {% if filters.priority == p %}selected{% endif %}>{{ p }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="category_id">Category</label>
+          <select class="form-select" id="category_id" name="category_id">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+              <option value="{{ cat.id }}" {% if filters.category_id == (cat.id|string) %}selected{% endif %}>{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="sort">Sort By</label>
+          <select class="form-select" id="sort" name="sort">
+            <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Newest First</option>
+            <option value="oldest" {% if filters.sort == 'oldest' %}selected{% endif %}>Oldest First</option>
+            <option value="updated" {% if filters.sort == 'updated' %}selected{% endif %}>Recently Updated</option>
+            <option value="priority" {% if filters.sort == 'priority' %}selected{% endif %}>Highest Priority</option>
+            <option value="sla" {% if filters.sort == 'sla' %}selected{% endif %}>SLA Deadline</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:0.4rem;">
+          <button type="submit" class="btn btn-primary">Filter</button>
+          <a href="{{ url_for('complaints.list_complaints') }}" class="btn btn-light">Reset</a>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <div class="card card-flush mt-2">
+    {% if complaints %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Case ID</th><th>Title &amp; Category</th><th>Department</th><th>Priority</th><th>Status</th><th>Filed</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for c in complaints %}
+              <tr>
+                <td><a href="{{ url_for('complaints.detail', complaint_code=c.complaint_code) }}" class="code-pill">{{ c.complaint_code }}</a></td>
+                <td>
+                  <a href="{{ url_for('complaints.detail', complaint_code=c.complaint_code) }}" style="font-weight:600;color:var(--ink);">{{ c.title }}</a>
+                  <div class="text-sm muted">{{ c.category_name }}{% if c.location %} &middot; {{ c.location }}{% endif %}</div>
+                </td>
+                <td class="text-sm">{{ c.department_name or "Unassigned" }}</td>
+                <td><span class="badge badge-{{ c.priority|lower }}">{{ c.priority }}</span></td>
+                <td>
+                  <span class="badge badge-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span>
+                  {% if is_overdue(c) %}<span class="badge badge-overdue">Overdue</span>{% endif %}
+                </td>
+                <td class="text-sm muted mono" style="white-space:nowrap;">{{ c.created_at[:10] }}</td>
+                <td><a href="{{ url_for('complaints.detail', complaint_code=c.complaint_code) }}" class="btn btn-light btn-sm">Open</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if total_pages > 1 %}
+        <div class="pagination">
+          <span>Page {{ page }} of {{ total_pages }} ({{ total }} total)</span>
+          <div class="pagination-links">
+            {% if page > 1 %}<a class="btn btn-light btn-sm" href="{{ url_for('complaints.list_complaints', page=page-1, **filters) }}">Previous</a>{% endif %}
+            {% if page < total_pages %}<a class="btn btn-light btn-sm" href="{{ url_for('complaints.list_complaints', page=page+1, **filters) }}">Next</a>{% endif %}
+          </div>
+        </div>
+      {% endif %}
+    {% else %}
+      <div class="empty-state">
+        <h3>No matching complaints</h3>
+        <p>Clear your filters or register a new complaint.</p>
+        <a href="{{ url_for('complaints.new_complaint') }}" class="btn btn-primary btn-sm">+ File Complaint</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

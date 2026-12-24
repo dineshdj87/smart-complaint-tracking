@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Departments{% endblock %}
+{% block crumb %}Directory / Departments{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">Directory</div>
+      <h1 class="page-title">Departments &amp; categories</h1>
+      <p class="page-subtitle">Configure routing teams and default category-to-department mappings.</p>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div style="display:flex;flex-direction:column;gap:1.2rem;">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Add department</h2></div>
+        <form action="{{ url_for('admin.departments') }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="add_department">
+          <div class="grid-2" style="gap:0.7rem;">
+            <div class="form-group">
+              <label class="form-label" for="dept_name">Department Name</label>
+              <input class="form-control" id="dept_name" name="name" required placeholder="Customer Success">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="dept_code">Short Code</label>
+              <input class="form-control mono" id="dept_code" name="code" required maxlength="10" placeholder="CS">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="dept_email">Contact Email</label>
+            <input class="form-control" type="email" id="dept_email" name="contact_email" placeholder="cs@smarttrack.local">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="dept_desc">Description</label>
+            <input class="form-control" id="dept_desc" name="description" placeholder="Scope of responsibilities">
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Create Department</button>
+        </form>
+      </div>
+
+      <div class="card card-flush">
+        <div class="card-header">
+          <h2 class="card-title">Departments</h2>
+          <span class="card-sub mono">{{ departments|length }} total</span>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr><th>Code</th><th>Department</th><th style="text-align:right;">Cases</th></tr>
+            </thead>
+            <tbody>
+              {% for d in departments %}
+                <tr>
+                  <td><span class="code-pill">{{ d.code }}</span></td>
+                  <td>
+                    <strong style="font-size:0.88rem;">{{ d.name }}</strong>
+                    <div class="text-sm muted">{{ d.contact_email or d.description }}</div>
+                  </td>
+                  <td style="text-align:right;" class="mono"><strong>{{ d.complaint_count }}</strong></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:1.2rem;">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Add category</h2></div>
+        <form action="{{ url_for('admin.departments') }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="add_category">
+          <div class="form-group">
+            <label class="form-label" for="cat_name">Category Name</label>
+            <input class="form-control" id="cat_name" name="name" required placeholder="Transport & Parking">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="default_department_id">Default Department</label>
+            <select class="form-select" id="default_department_id" name="default_department_id">
+              <option value="">None (manual assignment)</option>
+              {% for d in departments %}
+                <option value="{{ d.id }}">{{ d.name }} ({{ d.code }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="cat_desc">Description</label>
+            <input class="form-control" id="cat_desc" name="description" placeholder="Examples covered by this category">
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Create Category</button>
+        </form>
+      </div>
+
+      <div class="card card-flush">
+        <div class="card-header">
+          <h2 class="card-title">Categories</h2>
+          <span class="card-sub mono">{{ categories|length }} total</span>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr><th>Category</th><th>Default Dept</th><th style="text-align:right;">Cases</th></tr>
+            </thead>
+            <tbody>
+              {% for cat in categories %}
+                <tr>
+                  <td>
+                    <strong style="font-size:0.88rem;">{{ cat.name }}</strong>
+                    <div class="text-sm muted">{{ cat.description }}</div>
+                  </td>
+                  <td class="text-sm muted">{{ cat.department_name or "Manual" }}</td>
+                  <td style="text-align:right;" class="mono"><strong>{{ cat.complaint_count }}</strong></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
