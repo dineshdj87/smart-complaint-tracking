@@ -389,3 +389,25 @@ def test_register_always_creates_standard_user(client, app):
         db = get_db()
         row = db.execute("SELECT role FROM users WHERE email = 'tamper@example.com'").fetchone()
         assert row["role"] == "user"
+
+
+def test_postgres_sql_translator():
+    from app.db import _translate_sql_for_postgres
+
+    sql, override, want_id = _translate_sql_for_postgres("INSERT INTO users (email) VALUES (?)")
+    assert sql == "INSERT INTO users (email) VALUES (%s) RETURNING id"
+    assert override is None
+    assert want_id is True
+
+    seq_sql, _, seq_want_id = _translate_sql_for_postgres("INSERT INTO complaint_sequences (year, last_number) VALUES (?, ?)")
+    assert "RETURNING" not in seq_sql
+    assert seq_want_id is False
+
+    search_sql, _, _ = _translate_sql_for_postgres("SELECT * FROM complaints c WHERE c.title LIKE ? AND DATE(c.created_at) >= ?")
+    assert "ILIKE" in search_sql
+    assert "SUBSTRING(c.created_at FROM 1 FOR 10)" in search_sql
+    assert "?" not in search_sql
+
+    pragma_sql, pragma_params, _ = _translate_sql_for_postgres("PRAGMA table_info(users)")
+    assert "information_schema.columns" in pragma_sql
+    assert pragma_params == ("users",)

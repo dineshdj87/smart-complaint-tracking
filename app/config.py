@@ -17,7 +17,16 @@ DEFAULT_DATA_DIR = _resolve_default_data_dir()
 
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-change-in-production-9f8e7d6c")
-    DB_BACKEND = os.environ.get("DB_BACKEND", "sqlite").lower()
+    DATABASE_URL = (
+        os.environ.get("DATABASE_URL")
+        or os.environ.get("POSTGRES_URL")
+        or os.environ.get("POSTGRES_URL_NON_POOLING")
+        or ""
+    ).strip()
+    DB_BACKEND = (
+        os.environ.get("DB_BACKEND")
+        or ("postgres" if DATABASE_URL.startswith(("postgres://", "postgresql://")) else "sqlite")
+    ).lower()
     DATABASE_PATH = os.environ.get(
         "DATABASE_PATH",
         str(DEFAULT_DATA_DIR / "complaints.db"),

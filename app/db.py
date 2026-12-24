@@ -1,5 +1,8 @@
+import re
 import sqlite3
+import ssl
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
 
 from flask import current_app, g
 
@@ -34,7 +37,28 @@ def get_db():
     """
     if "db" not in g:
         backend = current_app.config.get("DB_BACKEND", "sqlite")
-        if backend == "mysql":
+        if backend in ("postgres", "postgresql"):
+            import pg8000.dbapi
+
+            raw_url = current_app.config.get("DATABASE_URL", "")
+            parsed = urlparse(raw_url)
+            query = parse_qs(parsed.query)
+            sslmode = (query.get("sslmode", [""])[0] or "").lower()
+            ssl_ctx = None
+            if sslmode != "disable" and parsed.hostname not in ("127.0.0.1", "localhost"):
+                ssl_ctx = ssl.create_default_context()
+
+            g.db = _PostgresConnectionWrapper(
+                pg8000.dbapi.connect(
+                    host=parsed.hostname or "127.0.0.1",
+                    port=parsed.port or 5432,
+                    user=unquote(parsed.username or "postgres"),
+                    password=unquote(parsed.password or ""),
+                    database=(parsed.path or "/postgres").lstrip("/") or "postgres",
+                    ssl_context=ssl_ctx,
+                )
+            )
+        elif backend == "mysql":
             import pymysql  # Optional dependency; see requirements-mysql.txt
 
             g.db = _MySQLConnectionWrapper(
@@ -62,6 +86,106 @@ def get_db():
             conn.execute("PRAGMA foreign_keys = ON;")
             g.db = conn
     return g.db
+
+
+class _DictRow(dict):
+    """Row supporting both dict key lookup (row['col']) and positional index (row[0])."""
+
+    def __init__(self, columns, values):
+        super().__init__(zip(columns, values))
+        self._values = tuple(values)
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return self._values[key]
+        return super().__getitem__(key)
+
+
+class _PostgresCursorWrapper:
+    def __init__(self, cursor, lastrowid=None):
+        self._cursor = cursor
+        self.lastrowid = lastrowid
+        self._columns = [d[0] for d in cursor.description] if cursor.description else []
+
+    def fetchone(self):
+        row = self._cursor.fetchone()
+        if row is None:
+            return None
+        return _DictRow(self._columns, row)
+
+    def fetchall(self):
+        rows = self._cursor.fetchall()
+        return [_DictRow(self._columns, r) for r in rows]
+
+
+_INSERT_RE = re.compile(r"^\s*INSERT\s+INTO\s+([a-zA-Z_][a-zA-Z0-9_]*)", re.IGNORECASE)
+_DATE_FN_RE = re.compile(r"\bDATE\(\s*([a-zA-Z0-9_.]+)\s*\)", re.IGNORECASE)
+_PRAGMA_RE = re.compile(r"^\s*PRAGMA\s+table_info\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\)\s*;?\s*$", re.IGNORECASE)
+
+
+def _translate_sql_for_postgres(sql):
+    pragma_match = _PRAGMA_RE.match(sql)
+    if pragma_match:
+        table = pragma_match.group(1)
+        return (
+            "SELECT column_name AS name FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name = %s ORDER BY ordinal_position",
+            (table,),
+            False,
+        )
+
+    translated = _DATE_FN_RE.sub(r"SUBSTRING(\1 FROM 1 FOR 10)", sql)
+    translated = re.sub(r"\bLIKE\b", "ILIKE", translated, flags=re.IGNORECASE)
+    translated = translated.replace("?", "%s")
+
+    wants_lastrowid = False
+    insert_match = _INSERT_RE.match(translated)
+    if (
+        insert_match
+        and insert_match.group(1).lower() != "complaint_sequences"
+        and "RETURNING" not in translated.upper()
+    ):
+        translated = translated.rstrip().rstrip(";") + " RETURNING id"
+        wants_lastrowid = True
+
+    return translated, None, wants_lastrowid
+
+
+class _PostgresConnectionWrapper:
+    """Thin adapter so SQLite-style db.execute(..., params) works seamlessly on PostgreSQL."""
+
+    def __init__(self, raw_conn):
+        self._conn = raw_conn
+
+    def execute(self, sql, params=()):
+        translated, override_params, wants_lastrowid = _translate_sql_for_postgres(sql)
+        cursor = self._conn.cursor()
+        cursor.execute(translated, override_params if override_params is not None else params)
+        lastrowid = None
+        if wants_lastrowid:
+            inserted = cursor.fetchone()
+            lastrowid = inserted[0] if inserted else None
+        return _PostgresCursorWrapper(cursor, lastrowid=lastrowid)
+
+    def executescript(self, script):
+        cursor = self._conn.cursor()
+        # Strip SQL line comments before splitting on semicolons
+        lines = [line for line in script.splitlines() if not line.strip().startswith("--")]
+        cleaned_script = "\n".join(lines)
+        for stmt in cleaned_script.split(";"):
+            cleaned = stmt.strip()
+            if cleaned:
+                cursor.execute(cleaned)
+        return cursor
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
 
 
 class _MySQLConnectionWrapper:
@@ -104,8 +228,13 @@ def init_db(app):
     """Create schema tables and ensure baseline reference data exists."""
     with app.app_context():
         db = get_db()
-        if app.config.get("DB_BACKEND", "sqlite") == "sqlite":
+        backend = app.config.get("DB_BACKEND", "sqlite")
+        if backend == "sqlite":
             schema_file = Path(__file__).resolve().parent / "schema.sql"
+            db.executescript(schema_file.read_text(encoding="utf-8"))
+            db.commit()
+        elif backend in ("postgres", "postgresql"):
+            schema_file = Path(__file__).resolve().parent / "schema_postgres.sql"
             db.executescript(schema_file.read_text(encoding="utf-8"))
             db.commit()
         ensure_reference_data(db)

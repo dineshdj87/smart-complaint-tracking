@@ -451,16 +451,20 @@ def database_viewer():
             records.append([r[c] for c in columns])
     else:
         backend = current_app.config.get("DB_BACKEND", "sqlite")
-        if backend == "sqlite":
+        if backend in ("sqlite", "postgres", "postgresql"):
             info_rows = db.execute(f"PRAGMA table_info({selected})").fetchall()
             columns = [r["name"] for r in info_rows if r["name"] != "password_hash"]
 
     db_backend = current_app.config.get("DB_BACKEND", "sqlite").upper()
-    db_location = (
-        current_app.config.get("DATABASE_PATH")
-        if db_backend == "SQLITE"
-        else f"{current_app.config.get('MYSQL_HOST')}:{current_app.config.get('MYSQL_PORT')}/{current_app.config.get('MYSQL_DATABASE')}"
-    )
+    if db_backend == "SQLITE":
+        db_location = current_app.config.get("DATABASE_PATH")
+    elif db_backend in ("POSTGRES", "POSTGRESQL"):
+        from urllib.parse import urlparse
+
+        parsed = urlparse(current_app.config.get("DATABASE_URL", ""))
+        db_location = f"{parsed.hostname or 'postgres'}:{parsed.port or 5432}{(parsed.path or '/postgres')}"
+    else:
+        db_location = f"{current_app.config.get('MYSQL_HOST')}:{current_app.config.get('MYSQL_PORT')}/{current_app.config.get('MYSQL_DATABASE')}"
 
     return render_template(
         "admin/database.html",

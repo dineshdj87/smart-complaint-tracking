@@ -13,7 +13,13 @@ def health():
     startup_err = current_app.config.get("_STARTUP_ERROR")
     if startup_err:
         return jsonify({"status": "error", "error": startup_err}), 500
-    return jsonify({"status": "ok", "service": "smart-complaint-tracking"})
+    return jsonify(
+        {
+            "status": "ok",
+            "service": "smart-complaint-tracking",
+            "database": current_app.config.get("DB_BACKEND", "sqlite"),
+        }
+    )
 
 
 @bp.route("/notifications/unread-count")

@@ -5,6 +5,7 @@ description = "Smart Online Complaint Registration and Tracking Management Syste
 requires-python = ">=3.10"
 dependencies = [
     "Flask>=3.0,<4.0",
+    "pg8000>=1.31,<2.0",
 ]
 
 [tool.vercel]
