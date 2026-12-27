@@ -47,6 +47,11 @@ def get_db():
             ssl_ctx = None
             if sslmode != "disable" and parsed.hostname not in ("127.0.0.1", "localhost"):
                 ssl_ctx = ssl.create_default_context()
+                if sslmode not in ("verify-ca", "verify-full"):
+                    # Match libpq sslmode=require behavior for managed poolers (e.g. Supabase Supavisor)
+                    # whose intermediate/root CA is not in Vercel's default OS trust bundle.
+                    ssl_ctx.check_hostname = False
+                    ssl_ctx.verify_mode = ssl.CERT_NONE
 
             g.db = _PostgresConnectionWrapper(
                 pg8000.dbapi.connect(
