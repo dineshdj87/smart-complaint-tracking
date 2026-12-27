@@ -246,26 +246,30 @@ def init_db(app):
 
 
 def ensure_reference_data(db):
-    """Idempotently seed default departments, categories, and a default admin account."""
+    """Idempotently (and concurrency-safely) seed default departments, categories, and admin."""
     dept_ids = {}
     for name, code, desc, email in DEFAULT_DEPARTMENTS:
+        db.execute(
+            """
+            INSERT INTO departments (name, code, description, contact_email)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT DO NOTHING
+            """,
+            (name, code, desc, email),
+        )
         row = db.execute("SELECT id FROM departments WHERE code = ?", (code,)).fetchone()
         if row:
             dept_ids[code] = row["id"]
-        else:
-            cur = db.execute(
-                "INSERT INTO departments (name, code, description, contact_email) VALUES (?, ?, ?, ?)",
-                (name, code, desc, email),
-            )
-            dept_ids[code] = cur.lastrowid
 
     for name, dept_code, desc in DEFAULT_CATEGORIES:
-        existing = db.execute("SELECT id FROM categories WHERE name = ?", (name,)).fetchone()
-        if not existing:
-            db.execute(
-                "INSERT INTO categories (name, default_department_id, description) VALUES (?, ?, ?)",
-                (name, dept_ids.get(dept_code), desc),
-            )
+        db.execute(
+            """
+            INSERT INTO categories (name, default_department_id, description)
+            VALUES (?, ?, ?)
+            ON CONFLICT DO NOTHING
+            """,
+            (name, dept_ids.get(dept_code), desc),
+        )
 
     # Ensure at least one admin account exists so evaluators can sign in immediately
     admin_exists = db.execute("SELECT id FROM users WHERE role = 'admin' LIMIT 1").fetchone()
@@ -278,6 +282,7 @@ def ensure_reference_data(db):
             """
             INSERT INTO users (full_name, email, password_hash, role, phone, department_label)
             VALUES (?, ?, ?, 'admin', ?, ?)
+            ON CONFLICT DO NOTHING
             """,
             (
                 "System Administrator",
